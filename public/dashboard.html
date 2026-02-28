@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CEPREUNA GSuite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@heroicons/vue@2.0.18/dist/index.min.css" rel="stylesheet">
+</head>
+<body>
+    <div id="app">
+        <div class="min-h-screen bg-gray-100">
+            <!-- Sidebar -->
+            <div class="fixed inset-y-0 left-0 z-50 w-64 bg-indigo-700" v-show="sidebarOpen">
+                <div class="flex h-16 items-center justify-between px-4">
+                    <h1 class="text-xl font-bold text-white">CEPREUNA GSuite</h1>
+                    <button @click="sidebarOpen = false" class="md:hidden text-white">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+                <nav class="mt-5 px-2">
+                    <a v-for="item in navigation" :key="item.name"
+                       :href="item.href"
+                       :class="[currentPath === item.href ? 'bg-indigo-800' : 'hover:bg-indigo-600',
+                                'group flex items-center px-2 py-2 text-base font-medium rounded-md text-white mb-1']">
+                        <svg class="mr-3 h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="item.icon"></path>
+                        </svg>
+                        {{ item.name }}
+                    </a>
+                </nav>
+                <div class="absolute bottom-0 w-full border-t border-indigo-600 p-4">
+                    <div class="flex items-center">
+                        <div class="flex-1">
+                            <p class="text-sm font-medium text-white">{{ user.email }}</p>
+                            <p class="text-xs text-indigo-200">{{ user.name }}</p>
+                        </div>
+                        <button @click="logout" class="text-indigo-200 hover:text-white">
+                            <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main content -->
+            <div :class="[sidebarOpen ? 'md:ml-64' : '', 'flex flex-col flex-1']">
+                <!-- Top bar -->
+                <div class="sticky top-0 z-40 flex h-16 bg-white shadow">
+                    <button @click="sidebarOpen = !sidebarOpen" class="px-4 text-gray-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </button>
+                    <div class="flex flex-1 items-center px-4">
+                        <h2 class="text-2xl font-semibold text-gray-900">Dashboard</h2>
+                    </div>
+                </div>
+
+                <!-- Page content -->
+                <main class="flex-1">
+                    <div class="py-6">
+                        <div class="mx-auto max-w-7xl px-4 sm:px-6 md:px-8">
+                            <!-- Stats -->
+                            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                                <div v-for="stat in stats" :key="stat.name" class="bg-white overflow-hidden shadow rounded-lg">
+                                    <div class="p-5">
+                                        <div class="flex items-center">
+                                            <div class="flex-shrink-0">
+                                                <div :class="stat.bgColor" class="rounded-md p-3">
+                                                    <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="stat.icon"></path>
+                                                    </svg>
+                                                </div>
+                                            </div>
+                                            <div class="ml-5 w-0 flex-1">
+                                                <dl>
+                                                    <dt class="text-sm font-medium text-gray-500 truncate">{{ stat.name }}</dt>
+                                                    <dd class="text-lg font-medium text-gray-900">{{ stat.value }}</dd>
+                                                </dl>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Recent Activity -->
+                            <div class="mt-8">
+                                <h3 class="text-lg font-medium text-gray-900 mb-4">Actividad Reciente</h3>
+                                <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                                    <ul class="divide-y divide-gray-200">
+                                        <li v-for="activity in recentActivities" :key="activity.id" class="px-6 py-4 hover:bg-gray-50">
+                                            <div class="flex items-center space-x-4">
+                                                <div class="flex-shrink-0">
+                                                    <span class="inline-flex items-center justify-center h-10 w-10 rounded-full bg-gray-500">
+                                                        <span class="text-sm font-medium leading-none text-white">{{ activity.initials }}</span>
+                                                    </span>
+                                                </div>
+                                                <div class="flex-1 min-w-0">
+                                                    <p class="text-sm font-medium text-gray-900">{{ activity.user }}</p>
+                                                    <p class="text-sm text-gray-500">{{ activity.action }}</p>
+                                                </div>
+                                                <div class="text-sm text-gray-500">{{ activity.time }}</div>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+
+                            <!-- Quick Actions -->
+                            <div class="mt-8">
+                                <h3 class="text-lg font-medium text-gray-900 mb-4">Acciones Rápidas</h3>
+                                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <button v-for="action in quickActions" :key="action.name"
+                                            @click="handleActionClick(action)"
+                                            class="relative group bg-white p-6 focus-within:ring-2 focus-within:ring-inset focus-within:ring-indigo-500 rounded-lg shadow hover:shadow-lg transition-shadow">
+                                        <div>
+                                            <span :class="action.bgColor" class="rounded-lg inline-flex p-3 ring-4 ring-white">
+                                                <svg class="h-6 w-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" :d="action.icon"></path>
+                                                </svg>
+                                            </span>
+                                        </div>
+                                        <div class="mt-4">
+                                            <h3 class="text-lg font-medium">{{ action.name }}</h3>
+                                            <p class="mt-2 text-sm text-gray-500">{{ action.description }}</p>
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    sidebarOpen: true,
+                    currentPath: '#dashboard',
+                    user: {
+                        name: 'Usuario Demo',
+                        email: 'demo@cepreuna.edu.pe'
+                    },
+                    navigation: [
+                        { name: 'Dashboard', href: '#dashboard', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+                        { name: 'Usuarios Google', href: '#users', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' },
+                        { name: 'Cuentas Sincronizadas', href: '#accounts', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4' },
+                        { name: 'Cursos', href: '#courses', icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253' },
+                        { name: 'Mi Perfil', href: '#profile', icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z' }
+                    ],
+                    stats: [
+                        { name: 'Total Usuarios', value: '1,234', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z', bgColor: 'bg-blue-500' },
+                        { name: 'Cursos Activos', value: '45', icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253', bgColor: 'bg-green-500' },
+                        { name: 'Sincronizaciones', value: '892', icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15', bgColor: 'bg-purple-500' },
+                        { name: 'Estudiantes', value: '5,678', icon: 'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253', bgColor: 'bg-yellow-500' }
+                    ],
+                    recentActivities: [
+                        { id: 1, user: 'Juan Pérez', initials: 'JP', action: 'Creó nuevo curso de Matemáticas', time: 'Hace 5 min' },
+                        { id: 2, user: 'María García', initials: 'MG', action: 'Sincronizó 25 usuarios', time: 'Hace 15 min' },
+                        { id: 3, user: 'Carlos López', initials: 'CL', action: 'Actualizó perfil de estudiante', time: 'Hace 1 hora' },
+                        { id: 4, user: 'Ana Martínez', initials: 'AM', action: 'Agregó 10 estudiantes al curso', time: 'Hace 2 horas' }
+                    ],
+                    quickActions: [
+                        { name: 'Crear Usuario', description: 'Agregar nuevo usuario a Google Workspace', icon: 'M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z', bgColor: 'bg-blue-500', href: '/create-user.html' },
+                        { name: 'Listar Usuarios', description: 'Ver todos los usuarios de Google Workspace', icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z', bgColor: 'bg-teal-500', href: '/users-list.html' },
+                        { name: 'Nuevo Curso', description: 'Crear curso en Google Classroom', icon: 'M12 6v6m0 0v6m0-6h6m-6 0H6', bgColor: 'bg-green-500' },
+                        { name: 'Sincronizar', description: 'Sincronizar datos con Google', icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15', bgColor: 'bg-purple-500' },
+                        { name: 'Exportar Datos', description: 'Descargar reportes en Excel', icon: 'M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z', bgColor: 'bg-indigo-500' },
+                        { name: 'Ver Reportes', description: 'Analítica y estadísticas', icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z', bgColor: 'bg-yellow-500' }
+                    ]
+                }
+            },
+            mounted() {
+                // Check authentication - REQUIRED
+                const token = localStorage.getItem('token');
+                const userStr = localStorage.getItem('user');
+
+                // Si no hay token, redirigir inmediatamente al login
+                if (!token || token.trim() === '') {
+                    console.warn('No token found, redirecting to login');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                // Validar que el token tenga formato JWT válido (3 partes separadas por punto)
+                const tokenParts = token.split('.');
+                if (tokenParts.length !== 3) {
+                    console.warn('Invalid token format, redirecting to login');
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                // Cargar datos del usuario
+                if (userStr) {
+                    try {
+                        const userData = JSON.parse(userStr);
+                        // Validar que tenga al menos email
+                        if (userData && userData.email) {
+                            this.user = userData;
+                        } else {
+                            console.warn('Invalid user data');
+                            window.location.href = '/login.html';
+                            return;
+                        }
+                    } catch (e) {
+                        console.error('Error parsing user data, redirecting to login');
+                        localStorage.removeItem('token');
+                        localStorage.removeItem('user');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                } else {
+                    console.warn('No user data found, redirecting to login');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                // Responsive sidebar
+                if (window.innerWidth < 768) {
+                    this.sidebarOpen = false;
+                }
+            },
+            methods: {
+                logout() {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/login.html';
+                },
+                handleActionClick(action) {
+                    if (action.href) {
+                        window.location.href = action.href;
+                    } else {
+                        // Handle other actions without href
+                        alert(`Función "${action.name}" próximamente disponible`);
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

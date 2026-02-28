@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear Usuario - CEPREUNA GSuite</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="min-h-screen bg-gray-100">
+            <!-- Header -->
+            <div class="bg-white shadow">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div class="flex justify-between items-center py-4">
+                        <h1 class="text-2xl font-bold text-gray-900">Crear Usuario en Google Workspace</h1>
+                        <a href="/dashboard.html" class="text-indigo-600 hover:text-indigo-500">← Volver al Dashboard</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div class="max-w-3xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+                <!-- Status Messages -->
+                <div v-if="error" class="mb-4 bg-red-50 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+                    <strong class="font-bold">Error:</strong>
+                    <span class="block sm:inline">{{ error }}</span>
+                </div>
+
+                <div v-if="success" class="mb-4 bg-green-50 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+                    <strong class="font-bold">Éxito:</strong>
+                    <span class="block sm:inline">{{ success }}</span>
+                </div>
+
+                <!-- Form Tabs -->
+                <div class="bg-white shadow rounded-lg">
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex">
+                            <button @click="activeTab = 'simple'"
+                                :class="activeTab === 'simple' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                                class="w-1/2 py-2 px-1 text-center border-b-2 font-medium text-sm">
+                                Formulario Simplificado
+                            </button>
+                            <button @click="activeTab = 'standard'"
+                                :class="activeTab === 'standard' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'"
+                                class="w-1/2 py-2 px-1 text-center border-b-2 font-medium text-sm">
+                                Campos Estándar de Google
+                            </button>
+                        </nav>
+                    </div>
+
+                    <!-- Simple Form -->
+                    <div v-show="activeTab === 'simple'" class="p-6">
+                        <p class="text-sm text-gray-600 mb-4">
+                            Este formulario crea un usuario básico sin campos personalizados. Ideal para evitar errores de Custom Schema.
+                        </p>
+                        <form @submit.prevent="createSimpleUser">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email Principal*</label>
+                                    <input v-model="simpleForm.primaryEmail" type="email" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="usuario@waready.org.pe">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Nombre*</label>
+                                        <input v-model="simpleForm.givenName" type="text" required
+                                            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                            placeholder="Juan">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Apellido*</label>
+                                        <input v-model="simpleForm.familyName" type="text" required
+                                            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                            placeholder="Pérez">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Contraseña*</label>
+                                    <input v-model="simpleForm.password" type="password" required minlength="8"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="Mínimo 8 caracteres">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Unidad Organizativa</label>
+                                    <input v-model="simpleForm.orgUnitPath" type="text"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="/ (raíz por defecto)">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email de Recuperación</label>
+                                    <input v-model="simpleForm.recoveryEmail" type="email"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="correo.personal@gmail.com">
+                                </div>
+
+                                <div class="flex items-center">
+                                    <input v-model="simpleForm.changePasswordAtNextLogin" type="checkbox"
+                                        class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
+                                    <label class="ml-2 block text-sm text-gray-900">
+                                        Solicitar cambio de contraseña en el próximo inicio de sesión
+                                    </label>
+                                </div>
+
+                                <button type="submit" :disabled="loading"
+                                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50">
+                                    <span v-if="loading">Creando usuario...</span>
+                                    <span v-else>Crear Usuario Básico</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Standard Google Fields Form -->
+                    <div v-show="activeTab === 'standard'" class="p-6">
+                        <p class="text-sm text-gray-600 mb-4">
+                            Este formulario usa campos estándar de Google en lugar de Custom Schemas.
+                        </p>
+                        <form @submit.prevent="createStandardUser">
+                            <div class="space-y-4">
+                                <!-- Basic Info -->
+                                <h3 class="text-lg font-medium text-gray-900">Información Básica</h3>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email Principal*</label>
+                                    <input v-model="standardForm.primaryEmail" type="email" required
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="usuario@waready.org.pe">
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Nombre*</label>
+                                        <input v-model="standardForm.name.givenName" type="text" required
+                                            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Apellido*</label>
+                                        <input v-model="standardForm.name.familyName" type="text" required
+                                            class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border">
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Contraseña*</label>
+                                    <input v-model="standardForm.password" type="password" required minlength="8"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border">
+                                </div>
+
+                                <!-- Organization Info -->
+                                <h3 class="text-lg font-medium text-gray-900 mt-6">Información Organizacional</h3>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">ID Externo (DNI/Código)</label>
+                                    <input v-model="standardForm.externalId" type="text"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="00000000">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Tipo de Usuario</label>
+                                    <select v-model="standardForm.userType"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border">
+                                        <option value="">Seleccionar...</option>
+                                        <option value="Student">Estudiante</option>
+                                        <option value="Teacher">Profesor</option>
+                                        <option value="Staff">Personal Administrativo</option>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Departamento</label>
+                                    <input v-model="standardForm.department" type="text"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="CEPREUNA">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Título/Cargo</label>
+                                    <input v-model="standardForm.title" type="text"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="Estudiante">
+                                </div>
+
+                                <!-- Recovery Info -->
+                                <h3 class="text-lg font-medium text-gray-900 mt-6">Información de Recuperación</h3>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email de Recuperación</label>
+                                    <input v-model="standardForm.recoveryEmail" type="email"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border">
+                                </div>
+
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Teléfono de Recuperación</label>
+                                    <input v-model="standardForm.recoveryPhone" type="tel"
+                                        class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm p-2 border"
+                                        placeholder="+51 999999999">
+                                </div>
+
+                                <button type="submit" :disabled="loading"
+                                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50">
+                                    <span v-if="loading">Creando usuario...</span>
+                                    <span v-else>Crear Usuario con Campos Estándar</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Instructions -->
+                <div class="mt-8 bg-blue-50 border-l-4 border-blue-400 p-4">
+                    <div class="flex">
+                        <div class="ml-3">
+                            <h3 class="text-sm font-medium text-blue-800">Instrucciones Importantes</h3>
+                            <div class="mt-2 text-sm text-blue-700">
+                                <ul class="list-disc pl-5 space-y-1">
+                                    <li>Use el formulario <strong>Simplificado</strong> si encuentra errores de Custom Schema</li>
+                                    <li>Use el formulario <strong>Campos Estándar</strong> si necesita más información del usuario</li>
+                                    <li>La contraseña debe tener al menos 8 caracteres</li>
+                                    <li>El email principal debe usar el dominio de su organización</li>
+                                    <li>Si no especifica Unidad Organizativa, el usuario se creará en la raíz (/)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    activeTab: 'simple',
+                    loading: false,
+                    error: null,
+                    success: null,
+                    simpleForm: {
+                        primaryEmail: '',
+                        givenName: '',
+                        familyName: '',
+                        password: '',
+                        orgUnitPath: '/',
+                        recoveryEmail: '',
+                        changePasswordAtNextLogin: false
+                    },
+                    standardForm: {
+                        primaryEmail: '',
+                        name: {
+                            givenName: '',
+                            familyName: ''
+                        },
+                        password: '',
+                        externalId: '',
+                        userType: '',
+                        department: '',
+                        title: '',
+                        recoveryEmail: '',
+                        recoveryPhone: '',
+                        orgUnitPath: '/'
+                    }
+                }
+            },
+            mounted() {
+                // Check authentication - REQUIRED
+                const token = localStorage.getItem('token');
+                const userStr = localStorage.getItem('user');
+
+                // Si no hay token, redirigir inmediatamente al login
+                if (!token || token.trim() === '') {
+                    console.warn('No token found, redirecting to login');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                // Validar que el token tenga formato JWT válido (3 partes separadas por punto)
+                const tokenParts = token.split('.');
+                if (tokenParts.length !== 3) {
+                    console.warn('Invalid token format, redirecting to login');
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                // Validar que existan datos del usuario
+                if (!userStr) {
+                    console.warn('No user data found, redirecting to login');
+                    window.location.href = '/login.html';
+                    return;
+                }
+
+                try {
+                    const userData = JSON.parse(userStr);
+                    if (!userData || !userData.email) {
+                        console.warn('Invalid user data, redirecting to login');
+                        localStorage.removeItem('token');
+                        localStorage.removeItem('user');
+                        window.location.href = '/login.html';
+                        return;
+                    }
+                } catch (e) {
+                    console.error('Error parsing user data, redirecting to login');
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
+                    window.location.href = '/login.html';
+                    return;
+                }
+            },
+            methods: {
+                async createSimpleUser() {
+                    this.loading = true;
+                    this.error = null;
+                    this.success = null;
+
+                    try {
+                        const token = localStorage.getItem('token');
+
+                        // Prepare simple payload
+                        const payload = {
+                            primaryEmail: this.simpleForm.primaryEmail,
+                            name_givenName: this.simpleForm.givenName,
+                            name_familyName: this.simpleForm.familyName,
+                            orgUnitPath: this.simpleForm.orgUnitPath || '/',
+                            password: this.simpleForm.password,
+                            changePasswordAtNextLogin: this.simpleForm.changePasswordAtNextLogin
+                        };
+
+                        // Add optional fields
+                        if (this.simpleForm.recoveryEmail) {
+                            payload.recoveryEmail = this.simpleForm.recoveryEmail;
+                        }
+
+                        console.log('Sending simple user payload:', payload);
+
+                        const response = await axios.post(
+                            'http://localhost:8080/api/directory/users/insert',
+                            payload,
+                            {
+                                headers: {
+                                    'Authorization': `Bearer ${token}`,
+                                    'Content-Type': 'application/json'
+                                }
+                            }
+                        );
+
+                        if (response.data.success) {
+                            this.success = `Usuario ${this.simpleForm.primaryEmail} creado exitosamente!`;
+
+                            // Clear form
+                            this.simpleForm = {
+                                primaryEmail: '',
+                                givenName: '',
+                                familyName: '',
+                                password: '',
+                                orgUnitPath: '/',
+                                recoveryEmail: '',
+                                changePasswordAtNextLogin: false
+                            };
+                        } else {
+                            this.error = response.data.message || 'Error al crear usuario';
+                        }
+                    } catch (error) {
+                        console.error('Error creating simple user:', error);
+
+                        if (error.response) {
+                            if (error.response.status === 400) {
+                                // Parse specific error
+                                const errorMsg = error.response.data.message || '';
+
+                                if (errorMsg.includes('Invalid Input: [Institution]')) {
+                                    this.error = 'Error de Custom Schema detectado. El usuario se está intentando crear con campos personalizados que no existen en tu dominio. Contacta al administrador para configurar los Custom Schemas o usa campos estándar.';
+                                } else if (errorMsg.includes('Entity already exists')) {
+                                    this.error = 'Este email ya existe en el sistema';
+                                } else {
+                                    this.error = errorMsg || 'Datos inválidos. Verifica que todos los campos estén correctos.';
+                                }
+                            } else if (error.response.status === 401) {
+                                this.error = 'Sesión expirada. Por favor, inicia sesión nuevamente.';
+                                setTimeout(() => {
+                                    window.location.href = '/login.html';
+                                }, 2000);
+                            } else {
+                                this.error = `Error del servidor: ${error.response.data.message || error.response.statusText}`;
+                            }
+                        } else {
+                            this.error = 'No se pudo conectar con el servidor. Verifica que el backend esté corriendo.';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                async createStandardUser() {
+                    this.loading = true;
+                    this.error = null;
+                    this.success = null;
+
+                    try {
+                        const token = localStorage.getItem('token');
+
+                        // Prepare standard Google fields payload
+                        const payload = {
+                            primaryEmail: this.standardForm.primaryEmail,
+                            name: {
+                                givenName: this.standardForm.name.givenName,
+                                familyName: this.standardForm.name.familyName
+                            },
+                            password: this.standardForm.password,
+                            orgUnitPath: this.standardForm.orgUnitPath || '/'
+                        };
+
+                        // Add optional standard fields
+                        if (this.standardForm.externalId) {
+                            payload.externalIds = [{
+                                value: this.standardForm.externalId,
+                                type: 'organization'
+                            }];
+                        }
+
+                        if (this.standardForm.department || this.standardForm.title) {
+                            payload.organizations = [{
+                                title: this.standardForm.title || '',
+                                department: this.standardForm.department || '',
+                                primary: true
+                            }];
+                        }
+
+                        if (this.standardForm.recoveryEmail) {
+                            payload.recoveryEmail = this.standardForm.recoveryEmail;
+                        }
+
+                        if (this.standardForm.recoveryPhone) {
+                            payload.recoveryPhone = this.standardForm.recoveryPhone;
+                        }
+
+                        console.log('Sending standard user payload:', payload);
+
+                        const response = await axios.post(
+                            'http://localhost:8080/api/directory/users/insert',
+                            payload,
+                            {
+                                headers: {
+                                    'Authorization': `Bearer ${token}`,
+                                    'Content-Type': 'application/json'
+                                }
+                            }
+                        );
+
+                        if (response.data.success) {
+                            this.success = `Usuario ${this.standardForm.primaryEmail} creado exitosamente con campos estándar!`;
+
+                            // Clear form
+                            this.standardForm = {
+                                primaryEmail: '',
+                                name: {
+                                    givenName: '',
+                                    familyName: ''
+                                },
+                                password: '',
+                                externalId: '',
+                                userType: '',
+                                department: '',
+                                title: '',
+                                recoveryEmail: '',
+                                recoveryPhone: '',
+                                orgUnitPath: '/'
+                            };
+                        } else {
+                            this.error = response.data.message || 'Error al crear usuario';
+                        }
+                    } catch (error) {
+                        console.error('Error creating standard user:', error);
+
+                        if (error.response && error.response.status === 400) {
+                            const errorMsg = error.response.data.message || '';
+                            if (errorMsg.includes('Entity already exists')) {
+                                this.error = 'Este email ya existe en el sistema';
+                            } else {
+                                this.error = errorMsg || 'Datos inválidos. Verifica que todos los campos estén correctos.';
+                            }
+                        } else {
+                            this.error = 'Error al crear usuario. Verifica tu conexión y credenciales.';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

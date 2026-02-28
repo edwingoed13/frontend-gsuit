@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test de Conexión Backend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔍 Diagnóstico de Conexión Backend</h1>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-4">
+            <h2 class="text-xl font-semibold mb-4">Test 1: Health Check</h2>
+            <button onclick="testHealth()" class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600">
+                Probar /health
+            </button>
+            <pre id="health-result" class="mt-4 p-4 bg-gray-50 rounded"></pre>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-4">
+            <h2 class="text-xl font-semibold mb-4">Test 2: Login</h2>
+            <input type="email" id="login-email" value="test@cepreuna.edu.pe" class="border p-2 rounded mr-2 w-64" placeholder="Email">
+            <input type="password" id="login-password" value="Test123456" class="border p-2 rounded mr-2 w-64" placeholder="Password">
+            <button onclick="testLogin()" class="bg-green-500 text-white px-4 py-2 rounded hover:bg-green-600">
+                Probar Login
+            </button>
+            <pre id="login-result" class="mt-4 p-4 bg-gray-50 rounded"></pre>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6 mb-4">
+            <h2 class="text-xl font-semibold mb-4">Test 3: CORS Preflight</h2>
+            <button onclick="testCORS()" class="bg-purple-500 text-white px-4 py-2 rounded hover:bg-purple-600">
+                Probar CORS
+            </button>
+            <pre id="cors-result" class="mt-4 p-4 bg-gray-50 rounded"></pre>
+        </div>
+
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-xl font-semibold mb-4">📋 Consola de Errores</h2>
+            <div id="console-output" class="p-4 bg-gray-900 text-green-400 rounded font-mono text-sm max-h-96 overflow-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        // Capturar logs de consola
+        const consoleOutput = document.getElementById('console-output');
+        const originalLog = console.log;
+        const originalError = console.error;
+        const originalWarn = console.warn;
+
+        function addToConsole(type, ...args) {
+            const msg = args.map(arg => {
+                if (typeof arg === 'object') {
+                    return JSON.stringify(arg, null, 2);
+                }
+                return String(arg);
+            }).join(' ');
+
+            const colors = {
+                log: 'text-green-400',
+                error: 'text-red-400',
+                warn: 'text-yellow-400'
+            };
+
+            const line = document.createElement('div');
+            line.className = colors[type] || 'text-white';
+            line.textContent = `[${type.toUpperCase()}] ${new Date().toLocaleTimeString()} - ${msg}`;
+            consoleOutput.appendChild(line);
+            consoleOutput.scrollTop = consoleOutput.scrollHeight;
+        }
+
+        console.log = function(...args) {
+            originalLog.apply(console, args);
+            addToConsole('log', ...args);
+        };
+
+        console.error = function(...args) {
+            originalError.apply(console, args);
+            addToConsole('error', ...args);
+        };
+
+        console.warn = function(...args) {
+            originalWarn.apply(console, args);
+            addToConsole('warn', ...args);
+        };
+
+        async function testHealth() {
+            const resultDiv = document.getElementById('health-result');
+            resultDiv.textContent = 'Probando...';
+
+            try {
+                console.log('🔄 Iniciando test de /health...');
+                const response = await axios.get('http://localhost:8080/health');
+
+                console.log('✅ Health check exitoso:', response.data);
+                resultDiv.textContent = `✅ ÉXITO\n\nStatus: ${response.status}\nData: ${JSON.stringify(response.data, null, 2)}`;
+                resultDiv.className = 'mt-4 p-4 bg-green-50 rounded text-green-800';
+            } catch (error) {
+                console.error('❌ Error en health check:', error);
+
+                let errorMsg = '❌ ERROR\n\n';
+                if (error.response) {
+                    errorMsg += `Status: ${error.response.status}\n`;
+                    errorMsg += `Data: ${JSON.stringify(error.response.data, null, 2)}`;
+                } else if (error.request) {
+                    errorMsg += `Error de red: No se recibió respuesta del servidor\n`;
+                    errorMsg += `Code: ${error.code || 'N/A'}\n`;
+                    errorMsg += `Message: ${error.message}`;
+                } else {
+                    errorMsg += `Error: ${error.message}`;
+                }
+
+                resultDiv.textContent = errorMsg;
+                resultDiv.className = 'mt-4 p-4 bg-red-50 rounded text-red-800';
+            }
+        }
+
+        async function testLogin() {
+            const resultDiv = document.getElementById('login-result');
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            resultDiv.textContent = 'Probando...';
+
+            try {
+                console.log('🔄 Iniciando test de login...');
+                console.log('Email:', email);
+
+                const response = await axios.post('http://localhost:8080/auth/login', {
+                    email: email,
+                    password: password
+                });
+
+                console.log('✅ Login exitoso:', response.data);
+
+                let resultMsg = `✅ LOGIN EXITOSO\n\n`;
+                resultMsg += `Status: ${response.status}\n`;
+                resultMsg += `Success: ${response.data.success}\n`;
+
+                if (response.data.message && response.data.message.token) {
+                    const token = response.data.message.token;
+                    resultMsg += `Token recibido: ${token.substring(0, 50)}...\n`;
+                    resultMsg += `Token length: ${token.length}\n\n`;
+
+                    // Decodificar JWT
+                    try {
+                        const base64Url = token.split('.')[1];
+                        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                        const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                        }).join(''));
+
+                        const claims = JSON.parse(jsonPayload);
+                        resultMsg += `JWT Claims:\n${JSON.stringify(claims, null, 2)}`;
+                    } catch (e) {
+                        resultMsg += `Error decodificando JWT: ${e.message}`;
+                    }
+                } else {
+                    resultMsg += `\nRespuesta completa:\n${JSON.stringify(response.data, null, 2)}`;
+                }
+
+                resultDiv.textContent = resultMsg;
+                resultDiv.className = 'mt-4 p-4 bg-green-50 rounded text-green-800';
+            } catch (error) {
+                console.error('❌ Error en login:', error);
+
+                let errorMsg = '❌ ERROR EN LOGIN\n\n';
+
+                if (error.response) {
+                    errorMsg += `Status: ${error.response.status}\n`;
+                    errorMsg += `Status Text: ${error.response.statusText}\n`;
+                    errorMsg += `Data: ${JSON.stringify(error.response.data, null, 2)}\n`;
+                    errorMsg += `Headers: ${JSON.stringify(error.response.headers, null, 2)}`;
+                } else if (error.request) {
+                    errorMsg += `❌ ERROR DE RED - No se recibió respuesta\n\n`;
+                    errorMsg += `Code: ${error.code || 'N/A'}\n`;
+                    errorMsg += `Message: ${error.message}\n\n`;
+                    errorMsg += `Esto significa que:\n`;
+                    errorMsg += `1. El backend NO está corriendo en http://localhost:8080, O\n`;
+                    errorMsg += `2. CORS está bloqueando la petición, O\n`;
+                    errorMsg += `3. Hay un problema de red/firewall`;
+                } else {
+                    errorMsg += `Error configurando petición: ${error.message}`;
+                }
+
+                resultDiv.textContent = errorMsg;
+                resultDiv.className = 'mt-4 p-4 bg-red-50 rounded text-red-800';
+            }
+        }
+
+        async function testCORS() {
+            const resultDiv = document.getElementById('cors-result');
+            resultDiv.textContent = 'Probando CORS...';
+
+            try {
+                console.log('🔄 Iniciando test de CORS...');
+
+                // Hacer una petición OPTIONS (preflight)
+                const response = await fetch('http://localhost:8080/auth/login', {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': 'http://localhost:8000',
+                        'Access-Control-Request-Method': 'POST',
+                        'Access-Control-Request-Headers': 'Content-Type'
+                    }
+                });
+
+                console.log('✅ CORS preflight exitoso');
+
+                const headers = {};
+                for (let [key, value] of response.headers.entries()) {
+                    if (key.startsWith('access-control')) {
+                        headers[key] = value;
+                    }
+                }
+
+                let resultMsg = `✅ CORS CONFIGURADO\n\n`;
+                resultMsg += `Status: ${response.status}\n`;
+                resultMsg += `CORS Headers:\n${JSON.stringify(headers, null, 2)}`;
+
+                resultDiv.textContent = resultMsg;
+                resultDiv.className = 'mt-4 p-4 bg-green-50 rounded text-green-800';
+            } catch (error) {
+                console.error('❌ Error en CORS:', error);
+
+                let errorMsg = '❌ CORS NO CONFIGURADO O BACKEND NO DISPONIBLE\n\n';
+                errorMsg += `Error: ${error.message}\n\n`;
+                errorMsg += `Esto indica que:\n`;
+                errorMsg += `1. El backend NO está corriendo\n`;
+                errorMsg += `2. CORS no está configurado correctamente\n`;
+                errorMsg += `3. El backend necesita reiniciarse`;
+
+                resultDiv.textContent = errorMsg;
+                resultDiv.className = 'mt-4 p-4 bg-red-50 rounded text-red-800';
+            }
+        }
+
+        // Auto-ejecutar tests al cargar
+        window.addEventListener('load', () => {
+            console.log('🚀 Página de diagnóstico cargada');
+            console.log('📍 Origin:', window.location.origin);
+            console.log('🎯 Target backend:', 'http://localhost:8080');
+            console.log('');
+            console.log('Haz click en los botones para probar la conexión');
+        });
+    </script>
+</body>
+</html>

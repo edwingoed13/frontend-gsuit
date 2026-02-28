@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro - CEPREUNA GSuite Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="min-h-screen flex items-center justify-center bg-gradient-to-r from-blue-500 to-purple-600 px-4">
+            <div class="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-2xl">
+                <div>
+                    <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900">
+                        Crear Cuenta
+                    </h2>
+                    <p class="mt-2 text-center text-sm text-gray-600">
+                        Registra una nueva cuenta de administrador
+                    </p>
+                </div>
+
+                <div v-if="error" class="bg-red-50 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+                    {{ error }}
+                </div>
+
+                <div v-if="success" class="bg-green-50 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+                    {{ success }}
+                </div>
+
+                <form class="mt-8 space-y-6" @submit.prevent="handleRegister">
+                    <div class="space-y-4">
+                        <div>
+                            <label for="email" class="block text-sm font-medium text-gray-700">
+                                Correo electrónico
+                            </label>
+                            <input
+                                v-model="email"
+                                id="email"
+                                name="email"
+                                type="email"
+                                required
+                                class="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                                placeholder="usuario@cepreuna.edu.pe"
+                            />
+                        </div>
+                        <div>
+                            <label for="password" class="block text-sm font-medium text-gray-700">
+                                Contraseña
+                            </label>
+                            <input
+                                v-model="password"
+                                id="password"
+                                name="password"
+                                type="password"
+                                required
+                                minlength="6"
+                                class="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                                placeholder="Mínimo 6 caracteres"
+                            />
+                        </div>
+                        <div>
+                            <label for="confirmPassword" class="block text-sm font-medium text-gray-700">
+                                Confirmar Contraseña
+                            </label>
+                            <input
+                                v-model="confirmPassword"
+                                id="confirmPassword"
+                                name="confirmPassword"
+                                type="password"
+                                required
+                                minlength="6"
+                                class="mt-1 appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                                placeholder="Repite la contraseña"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <button
+                            type="submit"
+                            :disabled="loading"
+                            class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <span v-if="loading" class="flex items-center">
+                                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Registrando...
+                            </span>
+                            <span v-else>Registrar</span>
+                        </button>
+                    </div>
+
+                    <div class="text-center">
+                        <span class="text-sm text-gray-600">
+                            ¿Ya tienes cuenta?
+                            <a href="/login.html" class="font-medium text-indigo-600 hover:text-indigo-500">
+                                Inicia sesión aquí
+                            </a>
+                        </span>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    email: '',
+                    password: '',
+                    confirmPassword: '',
+                    loading: false,
+                    error: null,
+                    success: null
+                }
+            },
+            methods: {
+                async handleRegister() {
+                    this.loading = true;
+                    this.error = null;
+                    this.success = null;
+
+                    // Validaciones
+                    if (this.password.length < 6) {
+                        this.error = 'La contraseña debe tener al menos 6 caracteres';
+                        this.loading = false;
+                        return;
+                    }
+
+                    if (this.password !== this.confirmPassword) {
+                        this.error = 'Las contraseñas no coinciden';
+                        this.loading = false;
+                        return;
+                    }
+
+                    try {
+                        // Llamada al backend real en /auth/register
+                        const response = await axios.post('http://localhost:8080/auth/register', {
+                            email: this.email,
+                            password: this.password
+                        });
+
+                        // El backend retorna: { success: true, message: "Usuario registrado" }
+                        if (response.data.success) {
+                            this.success = 'Usuario registrado exitosamente. Redirigiendo al login...';
+
+                            // Limpiar formulario
+                            this.email = '';
+                            this.password = '';
+                            this.confirmPassword = '';
+
+                            // Redirigir al login después de 2 segundos
+                            setTimeout(() => {
+                                window.location.href = '/login.html';
+                            }, 2000);
+                        } else {
+                            this.error = response.data.message || 'Error al registrar usuario';
+                        }
+
+                    } catch (error) {
+                        console.error('Error de registro:', error);
+
+                        if (error.response) {
+                            // El servidor respondió con un error
+                            if (error.response.status === 400) {
+                                this.error = error.response.data.message || 'Datos inválidos. Verifica tu email y contraseña.';
+                            } else if (error.response.status === 409) {
+                                this.error = 'Este email ya está registrado';
+                            } else {
+                                this.error = 'Error al registrar usuario: ' + (error.response.data.message || error.response.statusText);
+                            }
+                        } else if (error.request) {
+                            // La petición fue hecha pero no hubo respuesta
+                            this.error = 'No se pudo conectar con el servidor. Asegúrate de que el backend esté corriendo en http://localhost:8080';
+                        } else {
+                            // Algo salió mal al configurar la petición
+                            this.error = 'Error inesperado: ' + error.message;
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

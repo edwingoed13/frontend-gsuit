@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - CEPREUNA GSuite Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="app">
+        <div class="min-h-screen flex items-center justify-center bg-gradient-to-r from-blue-500 to-purple-600 px-4">
+            <div class="max-w-md w-full space-y-8 bg-white p-8 rounded-xl shadow-2xl">
+                <div>
+                    <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900">
+                        CEPREUNA GSuite
+                    </h2>
+                    <p class="mt-2 text-center text-sm text-gray-600">
+                        Ingresa a tu cuenta para continuar
+                    </p>
+                </div>
+
+                <div v-if="error" class="bg-red-50 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+                    {{ error }}
+                </div>
+
+                <form class="mt-8 space-y-6" @submit.prevent="handleSubmit">
+                    <div class="rounded-md shadow-sm -space-y-px">
+                        <div>
+                            <label for="email" class="sr-only">Correo electrónico</label>
+                            <input
+                                v-model="email"
+                                id="email"
+                                name="email"
+                                type="email"
+                                required
+                                class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                                placeholder="Correo electrónico"
+                            />
+                        </div>
+                        <div>
+                            <label for="password" class="sr-only">Contraseña</label>
+                            <input
+                                v-model="password"
+                                id="password"
+                                name="password"
+                                type="password"
+                                required
+                                class="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                                placeholder="Contraseña"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <button
+                            type="submit"
+                            :disabled="loading"
+                            class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <span v-if="loading" class="flex items-center">
+                                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                                Ingresando...
+                            </span>
+                            <span v-else>Ingresar</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div class="text-sm">
+                            <a href="#" class="font-medium text-indigo-600 hover:text-indigo-500">
+                                ¿Olvidaste tu contraseña?
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    email: '',
+                    password: '',
+                    loading: false,
+                    error: null
+                }
+            },
+            methods: {
+                async handleSubmit() {
+                    this.loading = true;
+                    this.error = null;
+
+                    try {
+                        // Llamada al backend real en /auth/login
+                        const response = await axios.post('http://localhost:8080/auth/login', {
+                            email: this.email,
+                            password: this.password
+                        });
+
+                        // El backend retorna: { success: true, message: { token: "eyJ..." } }
+                        if (response.data.success && response.data.message && response.data.message.token) {
+                            // Guardar token JWT
+                            const token = response.data.message.token;
+                            localStorage.setItem('token', token);
+
+                            // Decodificar el JWT para obtener info del usuario
+                            // El JWT contiene: user_id, email
+                            const base64Url = token.split('.')[1];
+                            const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+                            const jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c) {
+                                return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                            }).join(''));
+
+                            const claims = JSON.parse(jsonPayload);
+                            const user = {
+                                id: claims.user_id,
+                                email: claims.email || this.email
+                            };
+
+                            localStorage.setItem('user', JSON.stringify(user));
+
+                            // Redirigir al dashboard
+                            window.location.href = '/dashboard.html';
+                        } else {
+                            this.error = 'Error en la respuesta del servidor';
+                        }
+
+                    } catch (error) {
+                        console.error('Error de login:', error);
+
+                        // Manejar diferentes tipos de errores
+                        if (error.response && error.response.status === 401) {
+                            this.error = 'Credenciales inválidas. Por favor verifica tu email y contraseña.';
+                        } else if (error.response && error.response.status === 400) {
+                            this.error = error.response.data.message || 'Datos inválidos';
+                        } else if (error.code === 'ERR_NETWORK' || error.code === 'ERR_CONNECTION_REFUSED') {
+                            // Backend no disponible - NO permitir acceso
+                            this.error = 'No se puede conectar con el servidor. Por favor asegúrate de que el backend esté corriendo en http://localhost:8080';
+                        } else {
+                            this.error = 'Error al conectar con el servidor. Por favor intente más tarde.';
+                        }
+                    } finally {
+                        this.loading = false;
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
