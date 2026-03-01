@@ -1,166 +1,57 @@
 <template>
-  <div class="min-h-screen bg-gray-100">
-    <!-- Sidebar para Desktop -->
-    <div class="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0">
-      <div class="flex flex-col flex-grow pt-5 bg-indigo-700 overflow-y-auto">
-        <div class="flex items-center flex-shrink-0 px-4">
-          <h1 class="text-white text-xl font-bold">CEPREUNA GSuite</h1>
-        </div>
-        <div class="mt-5 flex-1 flex flex-col">
-          <nav class="flex-1 px-2 pb-4 space-y-1">
-            <router-link
-              v-for="item in navigation"
-              :key="item.name"
-              :to="item.href"
-              :class="[
-                $route.path === item.href || $route.path.startsWith(item.href + '/')
-                  ? 'bg-indigo-800 text-white'
-                  : 'text-indigo-100 hover:bg-indigo-600',
-                'group flex items-center px-2 py-2 text-sm font-medium rounded-md'
-              ]"
-            >
-              <component
-                :is="item.icon"
-                class="mr-3 flex-shrink-0 h-6 w-6 text-indigo-300"
-                aria-hidden="true"
-              />
-              {{ item.name }}
-            </router-link>
-          </nav>
-        </div>
-        <div class="flex flex-shrink-0 bg-indigo-800 p-4">
-          <div class="flex items-center w-full">
-            <div class="ml-3 flex-1">
-              <p class="text-sm font-medium text-white">{{ userEmail }}</p>
-              <button
-                @click="handleLogout"
-                class="text-xs font-medium text-indigo-200 hover:text-white"
-              >
-                Cerrar sesión
-              </button>
-            </div>
+  <div class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="flex min-h-screen">
+      <!-- Sidebar -->
+      <aside class="w-72 border-r border-white/10 bg-white/5">
+        <div class="p-4 flex items-center gap-3">
+          <div class="h-11 w-11 rounded-xl bg-white/10 ring-1 ring-white/10 overflow-hidden flex items-center justify-center">
+            <!-- Pon tu logo en /publichttps://cepreuna.edu.pe/assets/images/logo/logo.png o cambia la ruta -->
+            <img src="https://cepreuna.edu.pe/assets/images/logo/logo.png" alt="CEPREUNA" class="h-9 w-9 object-contain" />
+          </div>
+          <div>
+            <div class="font-extrabold leading-5">CEPREUNA</div>
+            <div class="text-xs text-slate-300">GSuite Dashboard</div>
           </div>
         </div>
-      </div>
-    </div>
 
-    <!-- Mobile Sidebar -->
-    <TransitionRoot as="template" :show="sidebarOpen">
-      <Dialog as="div" class="relative z-40 md:hidden" @close="sidebarOpen = false">
-        <TransitionChild
-          as="template"
-          enter="transition-opacity ease-linear duration-300"
-          enter-from="opacity-0"
-          enter-to="opacity-100"
-          leave="transition-opacity ease-linear duration-300"
-          leave-from="opacity-100"
-          leave-to="opacity-0"
-        >
-          <div class="fixed inset-0 bg-gray-600 bg-opacity-75" />
-        </TransitionChild>
+        <nav class="px-3 pb-4 space-y-1 text-sm">
+          <RouterLink class="nav" to="/">Dashboard</RouterLink>
+          <RouterLink class="nav" to="/profile">Perfil</RouterLink>
 
-        <div class="fixed inset-0 z-40 flex">
-          <TransitionChild
-            as="template"
-            enter="transition ease-in-out duration-300 transform"
-            enter-from="-translate-x-full"
-            enter-to="translate-x-0"
-            leave="transition ease-in-out duration-300 transform"
-            leave-from="translate-x-0"
-            leave-to="-translate-x-full"
+          <div class="mt-4 px-2 text-xs uppercase tracking-wider text-slate-400">Directory</div>
+          <RouterLink class="nav" to="/users">Usuarios</RouterLink>
+          <RouterLink class="nav" to="/users/create">Crear usuario</RouterLink>
+          <RouterLink class="nav" to="/accounts">Accounts</RouterLink>
+
+          <div class="mt-4 px-2 text-xs uppercase tracking-wider text-slate-400">Classroom</div>
+          <RouterLink class="nav" to="/courses">Cursos</RouterLink>
+          <RouterLink class="nav" to="/courses/create">Crear curso</RouterLink>
+        </nav>
+
+        <div class="p-3 mt-auto">
+          <button
+            class="w-full rounded-xl px-3 py-2 bg-white/10 hover:bg-white/15 ring-1 ring-white/10"
+            @click="logout"
           >
-            <DialogPanel class="relative flex w-full max-w-xs flex-1 flex-col bg-indigo-700 pt-5 pb-4">
-              <TransitionChild
-                as="template"
-                enter="ease-in-out duration-300"
-                enter-from="opacity-0"
-                enter-to="opacity-100"
-                leave="ease-in-out duration-300"
-                leave-from="opacity-100"
-                leave-to="opacity-0"
-              >
-                <div class="absolute top-0 right-0 -mr-12 pt-2">
-                  <button
-                    type="button"
-                    class="ml-1 flex h-10 w-10 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
-                    @click="sidebarOpen = false"
-                  >
-                    <span class="sr-only">Close sidebar</span>
-                    <XMarkIcon class="h-6 w-6 text-white" aria-hidden="true" />
-                  </button>
-                </div>
-              </TransitionChild>
-              <div class="flex flex-shrink-0 items-center px-4">
-                <h1 class="text-white text-xl font-bold">CEPREUNA GSuite</h1>
-              </div>
-              <div class="mt-5 h-0 flex-1 overflow-y-auto">
-                <nav class="space-y-1 px-2">
-                  <router-link
-                    v-for="item in navigation"
-                    :key="item.name"
-                    :to="item.href"
-                    :class="[
-                      $route.path === item.href || $route.path.startsWith(item.href + '/')
-                        ? 'bg-indigo-800 text-white'
-                        : 'text-indigo-100 hover:bg-indigo-600',
-                      'group flex items-center px-2 py-2 text-base font-medium rounded-md'
-                    ]"
-                    @click="sidebarOpen = false"
-                  >
-                    <component
-                      :is="item.icon"
-                      class="mr-4 flex-shrink-0 h-6 w-6 text-indigo-300"
-                      aria-hidden="true"
-                    />
-                    {{ item.name }}
-                  </router-link>
-                </nav>
-              </div>
-              <div class="flex flex-shrink-0 border-t border-indigo-800 p-4">
-                <div class="flex items-center">
-                  <div class="ml-3">
-                    <p class="text-base font-medium text-white">{{ userEmail }}</p>
-                    <button
-                      @click="handleLogout"
-                      class="text-sm font-medium text-indigo-200 hover:text-white"
-                    >
-                      Cerrar sesión
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </DialogPanel>
-          </TransitionChild>
-          <div class="w-14 flex-shrink-0" aria-hidden="true"></div>
+            Cerrar sesión
+          </button>
+          <p class="mt-2 text-[11px] text-slate-400 text-center">
+            API: {{ apiUrl }}
+          </p>
         </div>
-      </Dialog>
-    </TransitionRoot>
+      </aside>
 
-    <!-- Main Content -->
-    <div class="md:pl-64 flex flex-col flex-1">
-      <!-- Top Bar -->
-      <div class="sticky top-0 z-10 flex-shrink-0 flex h-16 bg-white shadow">
-        <button
-          type="button"
-          class="px-4 border-r border-gray-200 text-gray-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-indigo-500 md:hidden"
-          @click="sidebarOpen = true"
-        >
-          <span class="sr-only">Open sidebar</span>
-          <Bars3Icon class="h-6 w-6" aria-hidden="true" />
-        </button>
-        <div class="flex-1 px-4 flex justify-between">
-          <div class="flex-1 flex items-center">
-            <h2 class="text-2xl font-semibold text-gray-900">{{ pageTitle }}</h2>
-          </div>
-        </div>
-      </div>
-
-      <!-- Page Content -->
+      <!-- Main -->
       <main class="flex-1">
-        <div class="py-6">
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <router-view />
+        <header class="border-b border-white/10 bg-white/5">
+          <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="font-semibold">Panel</div>
+            <div class="text-sm text-slate-300 truncate max-w-[60%]">{{ userEmail }}</div>
           </div>
+        </header>
+
+        <div class="max-w-6xl mx-auto px-6 py-6">
+          <RouterView />
         </div>
       </main>
     </div>
@@ -168,51 +59,31 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
-import {
-  Dialog,
-  DialogPanel,
-  TransitionChild,
-  TransitionRoot,
-} from '@headlessui/vue'
-import {
-  HomeIcon,
-  UsersIcon,
-  AcademicCapIcon,
-  FolderIcon,
-  UserCircleIcon,
-  XMarkIcon,
-  Bars3Icon,
-  ServerIcon,
-} from '@heroicons/vue/24/outline'
+import { computed } from 'vue'
+import { useAuthStore } from '@/stores/auth'
 
-const route = useRoute()
-const router = useRouter()
-const authStore = useAuthStore()
+const auth = useAuthStore()
+const userEmail = computed(() => auth.user?.email || '—')
+const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
-const sidebarOpen = ref(false)
-
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: HomeIcon },
-  { name: 'Usuarios Google', href: '/users', icon: UsersIcon },
-  { name: 'Cuentas Sincronizadas', href: '/accounts', icon: ServerIcon },
-  { name: 'Cursos', href: '/courses', icon: AcademicCapIcon },
-  { name: 'Mi Perfil', href: '/profile', icon: UserCircleIcon },
-]
-
-const pageTitle = computed(() => {
-  const currentRoute = navigation.find(item =>
-    route.path === item.href || route.path.startsWith(item.href + '/')
-  )
-  return currentRoute?.name || 'Dashboard'
-})
-
-const userEmail = computed(() => authStore.user?.email || 'Usuario')
-
-const handleLogout = () => {
-  authStore.logout()
-  router.push('/login')
+function logout() {
+  auth.logout()
+  window.location.href = '/login'
 }
 </script>
+
+<style scoped>
+.nav {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: rgba(226, 232, 240, 0.92);
+}
+.nav:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.router-link-active.nav {
+  background: rgba(99, 102, 241, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.25);
+}
+</style>

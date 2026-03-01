@@ -6,23 +6,17 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 const api = axios.create({
   baseURL: API_URL,
   timeout: 30000,
-  headers: {
-    'Content-Type': 'application/json',
-  }
+  headers: { 'Content-Type': 'application/json' }
 })
 
 // Interceptor para agregar el token JWT
 api.interceptors.request.use(
   config => {
     const token = localStorage.getItem('token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
+    if (token) config.headers.Authorization = `Bearer ${token}`
     return config
   },
-  error => {
-    return Promise.reject(error)
-  }
+  error => Promise.reject(error)
 )
 
 // Interceptor para manejar respuestas y errores
@@ -30,7 +24,6 @@ api.interceptors.response.use(
   response => response,
   error => {
     if (error.response?.status === 401) {
-      // Token expirado o inválido
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -46,30 +39,39 @@ export const authService = {
   getProfile: () => api.get('/api/profile'),
 }
 
-// Google Directory endpoints
+// Google Directory endpoints (Admin SDK)
 export const directoryService = {
-  // Users
+  // Listar usuarios (Directory API)
   listUsers: (params = {}) => api.get('/api/directory/users/list', { params }),
-  getUser: (userId) => api.post('/api/directory/users/get', { userKey: userId }),
+
+  // IMPORTANTE: backend espera { accountId }
+  getUser: (accountId) => api.post('/api/directory/users/get', { accountId }),
+
+  // Crear usuario (backend usa campos flat)
   createUser: (userData) => {
-    // Transform nested name object to flat fields expected by backend
     const payload = {
       primaryEmail: userData.primaryEmail,
-      name_givenName: userData.name?.givenName || '',
-      name_familyName: userData.name?.familyName || '',
-      orgUnitPath: userData.orgUnitPath || '/',
+      name_givenName: userData.name_givenName || userData.name?.givenName || '',
+      name_familyName: userData.name_familyName || userData.name?.familyName || '',
       password: userData.password,
+      role: userData.role || '',
+      orgUnitPath: userData.orgUnitPath || '',
       recoveryEmail: userData.recoveryEmail || '',
       recoveryPhone: userData.recoveryPhone || '',
-      changePasswordAtNextLogin: userData.changePasswordAtNextLogin || false,
+      // custom schemas (flat + opcional nested)
+      customSchemas: userData.customSchemas || undefined,
     }
     return api.post('/api/directory/users/insert', payload)
   },
-  updateUser: (userId, userData) => api.post('/api/directory/users/patch', { userKey: userId, ...userData }),
-  deleteUser: (userId) => api.post('/api/directory/users/delete', { userKey: userId }),
+
+  // IMPORTANTE: backend patch espera { email, password } (por tu handler actual)
+  updateUser: (email, userData) => api.post('/api/directory/users/patch', { email, ...userData }),
+
+  // IMPORTANTE: backend delete espera { userId }
+  deleteUser: (userId) => api.post('/api/directory/users/delete', { userId }),
 
   // Accounts sync
-  syncAccounts: () => api.post('/api/directory/accounts/sync'),
+  syncAccounts: (opts = {}) => api.post('/api/directory/accounts/sync', opts),
   getAccountsDataTable: (params) => api.post('/api/directory/accounts/datatable', params),
 }
 
@@ -79,39 +81,20 @@ export const classroomService = {
   createCourse: (courseData) => api.post('/api/classroom/courses/create', courseData),
   listCourses: () => api.get('/api/classroom/courses'),
   getCourse: (courseId) => api.get(`/api/classroom/courses/${courseId}`),
-  updateCourse: (courseId, courseData) => api.patch(`/api/classroom/courses/${courseId}`, courseData),
-  deleteCourse: (courseId) => api.delete(`/api/classroom/courses/${courseId}`),
 
   // Students
-  enrollStudent: (courseId, studentEmail) => api.post('/api/classroom/courses/students/create', {
-    courseId,
-    userId: studentEmail
-  }),
-  getStudent: (courseId, userId) => api.post('/api/classroom/courses/students/get', {
-    courseId,
-    userId
-  }),
-  removeStudent: (courseId, userId) => api.post('/api/classroom/courses/students/delete', {
-    courseId,
-    userId
-  }),
-  getStudentCourses: (studentId) => api.post('/api/classroom/courses/students/my-courses', {
-    studentId
-  }),
-  listStudents: (courseId) => api.get(`/api/classroom/courses/${courseId}/students`),
+  enrollStudent: (courseId, studentEmail) => api.post('/api/classroom/courses/students/create', { courseId, userId: studentEmail }),
+  getStudent: (courseId, userId) => api.post('/api/classroom/courses/students/get', { courseId, userId }),
+  removeStudent: (courseId, userId) => api.post('/api/classroom/courses/students/delete', { courseId, userId }),
+  getStudentCourses: (studentId) => api.post('/api/classroom/courses/students/my-courses', { studentId }),
 
   // Teachers
-  addTeacher: (courseId, teacherEmail) => api.post('/api/classroom/courses/teachers/create', {
-    courseId,
-    userId: teacherEmail
-  }),
-  removeTeacher: (courseId, userId) => api.post('/api/classroom/courses/teachers/delete', {
-    courseId,
-    userId
-  }),
-  getTeacherCourses: (teacherId) => api.post('/api/classroom/courses/teachers/my-courses', {
-    teacherId
-  }),
+  addTeacher: (courseId, teacherEmail) => api.post('/api/classroom/courses/teachers/create', { courseId, userId: teacherEmail }),
+  removeTeacher: (courseId, userId) => api.post('/api/classroom/courses/teachers/delete', { courseId, userId }),
+  getTeacherCourses: (teacherId) => api.post('/api/classroom/courses/teachers/my-courses', { teacherId }),
+
+  // Opcionales (si luego implementas en backend)
+  listStudents: (courseId) => api.get(`/api/classroom/courses/${courseId}/students`),
   listTeachers: (courseId) => api.get(`/api/classroom/courses/${courseId}/teachers`),
 }
 

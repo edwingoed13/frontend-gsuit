@@ -1,373 +1,218 @@
 <template>
-  <div>
-    <!-- Header -->
-    <div class="sm:flex sm:items-center sm:justify-between mb-8">
-      <div>
-        <h1 class="text-2xl font-bold text-gray-900">Usuarios de Google Workspace</h1>
-        <p class="mt-2 text-sm text-gray-700">
-          Gestiona los usuarios de tu dominio de Google Workspace
-        </p>
-      </div>
-      <div class="mt-4 sm:mt-0">
-        <router-link
-          to="/users/create"
-          class="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-        >
-          <PlusIcon class="-ml-1 mr-2 h-5 w-5" aria-hidden="true" />
-          Nuevo Usuario
-        </router-link>
-      </div>
+  <div class="space-y-4">
+    <div class="flex items-center justify-between">
+      <h1 class="text-xl font-bold">Directory • Usuarios</h1>
+      <RouterLink to="/users/create" class="btn-primary">Crear usuario</RouterLink>
     </div>
 
-    <!-- Search and Filters -->
-    <div class="bg-white shadow rounded-lg mb-6">
-      <div class="p-4">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div class="col-span-2">
-            <label for="search" class="block text-sm font-medium text-gray-700">Buscar</label>
-            <input
-              v-model="searchQuery"
-              type="text"
-              name="search"
-              id="search"
-              class="mt-1 focus:ring-indigo-500 focus:border-indigo-500 block w-full shadow-sm sm:text-sm border-gray-300 rounded-md"
-              placeholder="Buscar por nombre o email..."
-              @input="debouncedSearch"
-            />
-          </div>
-          <div>
-            <label for="status" class="block text-sm font-medium text-gray-700">Estado</label>
-            <select
-              v-model="statusFilter"
-              id="status"
-              name="status"
-              class="mt-1 block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-              @change="loadUsers"
-            >
-              <option value="">Todos</option>
-              <option value="active">Activos</option>
-              <option value="suspended">Suspendidos</option>
-              <option value="archived">Archivados</option>
-            </select>
-          </div>
+    <div class="rounded-2xl bg-white/5 ring-1 ring-white/10 p-4">
+      <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+        <div class="flex-1">
+          <label class="label">Buscar (client-side)</label>
+          <input v-model="q" class="input" placeholder="correo, nombre..." />
         </div>
+        <div>
+          <label class="label">Max</label>
+          <input v-model.number="max" type="number" min="1" max="500" class="input w-28" />
+        </div>
+        <button class="btn" @click="load()" :disabled="loading">{{ loading ? 'Cargando...' : 'Cargar' }}</button>
       </div>
+
+      <p class="mt-2 text-xs text-slate-400">
+        Nota: el endpoint `/api/directory/users/list` no soporta búsqueda en servidor (solo paginación por pageToken).
+      </p>
     </div>
 
-    <!-- Users Table -->
-    <div class="bg-white shadow rounded-lg overflow-hidden">
-      <div v-if="loading" class="p-4 text-center">
-        <div class="inline-flex items-center">
-          <svg class="animate-spin h-5 w-5 mr-3 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          Cargando usuarios...
-        </div>
-      </div>
+    <div v-if="error" class="rounded-xl bg-red-500/10 ring-1 ring-red-500/20 px-4 py-3">
+      <p class="text-sm text-red-200 font-medium">{{ error }}</p>
+    </div>
 
-      <div v-else-if="error" class="p-4">
-        <div class="rounded-md bg-red-50 p-4">
-          <div class="flex">
-            <div class="ml-3">
-              <h3 class="text-sm font-medium text-red-800">
-                Error al cargar usuarios: {{ error }}
-              </h3>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div v-else-if="users.length === 0" class="p-4 text-center text-gray-500">
-        No se encontraron usuarios
-      </div>
-
-      <div v-else class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200">
-          <thead class="bg-gray-50">
+    <div class="rounded-2xl bg-white/5 ring-1 ring-white/10 overflow-hidden">
+      <div class="overflow-auto">
+        <table class="min-w-full text-sm">
+          <thead class="bg-white/5 text-slate-200">
             <tr>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Usuario
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Email
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Estado
-              </th>
-              <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Último acceso
-              </th>
-              <th scope="col" class="relative px-6 py-3">
-                <span class="sr-only">Acciones</span>
-              </th>
+              <th class="px-4 py-3 text-left">Email</th>
+              <th class="px-4 py-3 text-left">Nombre</th>
+              <th class="px-4 py-3 text-left">OU</th>
+              <th class="px-4 py-3 text-left">Estado</th>
+              <th class="px-4 py-3 text-right">Acciones</th>
             </tr>
           </thead>
-          <tbody class="bg-white divide-y divide-gray-200">
-            <tr v-for="user in users" :key="user.id">
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center">
-                  <div class="flex-shrink-0 h-10 w-10">
-                    <img
-                      v-if="user.thumbnailPhotoUrl"
-                      class="h-10 w-10 rounded-full"
-                      :src="user.thumbnailPhotoUrl"
-                      alt=""
-                    />
-                    <div v-else class="h-10 w-10 rounded-full bg-gray-300 flex items-center justify-center">
-                      <UserIcon class="h-6 w-6 text-gray-500" />
-                    </div>
-                  </div>
-                  <div class="ml-4">
-                    <div class="text-sm font-medium text-gray-900">
-                      {{ user.name?.fullName || 'Sin nombre' }}
-                    </div>
-                  </div>
-                </div>
+          <tbody class="divide-y divide-white/10">
+            <tr v-for="u in filtered" :key="u.id || u.primaryEmail">
+              <td class="px-4 py-3 font-medium text-slate-100">{{ u.primaryEmail }}</td>
+              <td class="px-4 py-3 text-slate-200">
+                {{ u.name?.fullName || (u.name?.givenName + ' ' + u.name?.familyName) || '—' }}
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="text-sm text-gray-900">{{ user.primaryEmail }}</div>
-              </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span
-                  :class="[
-                    user.suspended ? 'bg-red-100 text-red-800' :
-                    user.archived ? 'bg-gray-100 text-gray-800' :
-                    'bg-green-100 text-green-800',
-                    'px-2 inline-flex text-xs leading-5 font-semibold rounded-full'
-                  ]"
-                >
-                  {{ user.suspended ? 'Suspendido' : user.archived ? 'Archivado' : 'Activo' }}
+              <td class="px-4 py-3 text-slate-300">{{ u.orgUnitPath || '—' }}</td>
+              <td class="px-4 py-3">
+                <span class="pill" :class="u.suspended ? 'pill-red' : 'pill-green'">
+                  {{ u.suspended ? 'Suspendido' : 'Activo' }}
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                {{ formatDate(user.lastLoginTime) }}
+              <td class="px-4 py-3 text-right space-x-2">
+                <button class="btn-mini" @click="viewUser(u.primaryEmail)">Ver</button>
+                <RouterLink class="btn-mini" :to="`/users/${encodeURIComponent(u.primaryEmail)}/edit`">Editar</RouterLink>
+                <button class="btn-mini btn-danger" @click="del(u.primaryEmail)">Eliminar</button>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <Menu as="div" class="relative inline-block text-left">
-                  <MenuButton class="text-gray-400 hover:text-gray-500">
-                    <EllipsisVerticalIcon class="h-5 w-5" aria-hidden="true" />
-                  </MenuButton>
-                  <transition
-                    enter-active-class="transition ease-out duration-100"
-                    enter-from-class="transform opacity-0 scale-95"
-                    enter-to-class="transform opacity-100 scale-100"
-                    leave-active-class="transition ease-in duration-75"
-                    leave-from-class="transform opacity-100 scale-100"
-                    leave-to-class="transform opacity-0 scale-95"
-                  >
-                    <MenuItems class="origin-top-right absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-10">
-                      <div class="py-1">
-                        <MenuItem v-slot="{ active }">
-                          <router-link
-                            :to="`/users/${user.id}/edit`"
-                            :class="[
-                              active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
-                              'block px-4 py-2 text-sm'
-                            ]"
-                          >
-                            Editar
-                          </router-link>
-                        </MenuItem>
-                        <MenuItem v-slot="{ active }">
-                          <button
-                            @click="toggleSuspend(user)"
-                            :class="[
-                              active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
-                              'block w-full text-left px-4 py-2 text-sm'
-                            ]"
-                          >
-                            {{ user.suspended ? 'Reactivar' : 'Suspender' }}
-                          </button>
-                        </MenuItem>
-                        <MenuItem v-slot="{ active }">
-                          <button
-                            @click="deleteUser(user)"
-                            :class="[
-                              active ? 'bg-gray-100 text-gray-900' : 'text-gray-700',
-                              'block w-full text-left px-4 py-2 text-sm text-red-600'
-                            ]"
-                          >
-                            Eliminar
-                          </button>
-                        </MenuItem>
-                      </div>
-                    </MenuItems>
-                  </transition>
-                </Menu>
-              </td>
+            </tr>
+            <tr v-if="filtered.length === 0">
+              <td colspan="5" class="px-4 py-10 text-center text-slate-400">Sin resultados</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <!-- Pagination -->
-      <div v-if="users.length > 0" class="bg-white px-4 py-3 border-t border-gray-200 sm:px-6">
-        <div class="flex items-center justify-between">
-          <div class="flex-1 flex justify-between sm:hidden">
-            <button
-              @click="previousPage"
-              :disabled="!pageToken"
-              class="relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Anterior
-            </button>
-            <button
-              @click="nextPage"
-              :disabled="!nextPageToken"
-              class="ml-3 relative inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Siguiente
-            </button>
-          </div>
-          <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-            <div>
-              <p class="text-sm text-gray-700">
-                Mostrando {{ users.length }} usuarios
-              </p>
-            </div>
-            <div>
-              <nav class="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-                <button
-                  @click="previousPage"
-                  :disabled="!pageToken"
-                  class="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span class="sr-only">Anterior</span>
-                  <ChevronLeftIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  @click="nextPage"
-                  :disabled="!nextPageToken"
-                  class="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <span class="sr-only">Siguiente</span>
-                  <ChevronRightIcon class="h-5 w-5" aria-hidden="true" />
-                </button>
-              </nav>
-            </div>
-          </div>
+      <div class="flex items-center justify-between px-4 py-3 bg-white/5">
+        <div class="text-xs text-slate-400">
+          Mostrando {{ filtered.length }} de {{ users.length }}
         </div>
+        <div class="space-x-2">
+          <button class="btn" @click="prevPage" :disabled="!canPrev || loading">Anterior</button>
+          <button class="btn" @click="nextPage" :disabled="!nextPageToken || loading">Siguiente</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal ver usuario -->
+    <div v-if="modalOpen" class="fixed inset-0 bg-black/60 flex items-center justify-center p-4">
+      <div class="w-full max-w-3xl rounded-2xl bg-slate-950 ring-1 ring-white/10 shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-4 py-3 bg-white/5">
+          <div class="font-semibold">Usuario</div>
+          <button class="btn-mini" @click="modalOpen=false">Cerrar</button>
+        </div>
+        <pre class="p-4 text-xs overflow-auto max-h-[70vh]">{{ modalJson }}</pre>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
-import {
-  PlusIcon,
-  UserIcon,
-  EllipsisVerticalIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@heroicons/vue/24/outline'
-import { directoryService } from '../../services/api'
-import { useRouter } from 'vue-router'
-import dayjs from 'dayjs'
+import { computed, onMounted, ref } from 'vue'
+import { directoryService } from '@/services/api'
 
-const router = useRouter()
-
-const users = ref([])
-const loading = ref(true)
+const loading = ref(false)
 const error = ref(null)
-const searchQuery = ref('')
-const statusFilter = ref('')
-const pageToken = ref(null)
-const nextPageToken = ref(null)
+const users = ref([])
+const q = ref('')
+const max = ref(50)
 
-const formatDate = (date) => {
-  if (!date) return 'Nunca'
+// Paginación Directory API
+const pageTokenStack = ref([]) // para volver atrás
+const nextPageToken = ref('')
 
-  // Verificar si la fecha es el epoch de Unix (1970) o un valor muy antiguo
-  const parsedDate = dayjs(date)
-  if (!parsedDate.isValid() || parsedDate.year() < 2000) {
-    return 'Nunca'
-  }
+const modalOpen = ref(false)
+const modalJson = ref('')
 
-  return parsedDate.format('DD/MM/YYYY HH:mm')
-}
+const filtered = computed(() => {
+  const needle = q.value.trim().toLowerCase()
+  if (!needle) return users.value
+  return users.value.filter(u => {
+    const email = (u.primaryEmail || '').toLowerCase()
+    const name = (u.name?.fullName || `${u.name?.givenName||''} ${u.name?.familyName||''}`).toLowerCase()
+    const ou = (u.orgUnitPath || '').toLowerCase()
+    return email.includes(needle) || name.includes(needle) || ou.includes(needle)
+  })
+})
 
-const loadUsers = async () => {
+const canPrev = computed(() => pageTokenStack.value.length > 0)
+
+async function load(pageToken = '') {
   loading.value = true
   error.value = null
-
   try {
-    const params = {
-      max: 20,  // Cambiado de maxResults a max
-    }
-
-    // El backend no soporta búsqueda por query, comentado por ahora
-    // if (searchQuery.value) {
-    //   params.query = searchQuery.value
-    // }
-
-    if (pageToken.value) {
-      params.pageToken = pageToken.value
-    }
-
-    const response = await directoryService.listUsers(params)
-    // El backend envuelve la respuesta en { success: true, message: {...} }
-    const data = response.data.message || response.data
-    users.value = data.users || []
-    nextPageToken.value = data.nextPageToken || null
-  } catch (err) {
-    error.value = err.response?.data?.message || 'Error al cargar usuarios'
+    const params = { max: max.value }
+    if (pageToken) params.pageToken = pageToken
+    const r = await directoryService.listUsers(params)
+    // Backend suele devolver {success, message: <resp>}
+    const payload = r.data?.message || r.data
+    users.value = payload.users || payload.Users || payload.items || []
+    nextPageToken.value = payload.nextPageToken || payload.nextPageToken || ''
+  } catch (e) {
+    error.value = e.response?.data?.message || e.message || 'Error cargando usuarios'
   } finally {
     loading.value = false
   }
 }
 
-const debouncedSearch = (() => {
-  let timeout
-  return () => {
-    clearTimeout(timeout)
-    timeout = setTimeout(() => {
-      pageToken.value = null
-      loadUsers()
-    }, 500)
-  }
-})()
-
-const previousPage = () => {
-  // In a real implementation, you'd need to maintain a history of page tokens
-  pageToken.value = null
-  loadUsers()
+async function nextPage() {
+  if (!nextPageToken.value) return
+  pageTokenStack.value.push(currentPageToken.value)
+  currentPageToken.value = nextPageToken.value
+  await load(currentPageToken.value)
 }
 
-const nextPage = () => {
-  if (nextPageToken.value) {
-    pageToken.value = nextPageToken.value
-    loadUsers()
-  }
+const currentPageToken = ref('')
+
+async function prevPage() {
+  if (!canPrev.value) return
+  const prev = pageTokenStack.value.pop() || ''
+  currentPageToken.value = prev
+  await load(prev)
 }
 
-const toggleSuspend = async (user) => {
+async function viewUser(email) {
   try {
-    await directoryService.updateUser(user.id, {
-      suspended: !user.suspended
-    })
-    // Reload users
-    loadUsers()
-  } catch (err) {
-    alert('Error al actualizar usuario: ' + (err.response?.data?.message || err.message))
+    const r = await directoryService.getUser(email)
+    const payload = r.data?.message || r.data
+    modalJson.value = JSON.stringify(payload, null, 2)
+    modalOpen.value = true
+  } catch (e) {
+    error.value = e.response?.data?.message || e.message || 'No se pudo obtener usuario'
   }
 }
 
-const deleteUser = async (user) => {
-  if (confirm(`¿Estás seguro de eliminar al usuario ${user.primaryEmail}?`)) {
-    try {
-      await directoryService.deleteUser(user.id)
-      // Reload users
-      loadUsers()
-    } catch (err) {
-      alert('Error al eliminar usuario: ' + (err.response?.data?.message || err.message))
-    }
+async function del(email) {
+  if (!confirm(`¿Eliminar ${email}?`)) return
+  try {
+    await directoryService.deleteUser(email)
+    await load(currentPageToken.value)
+  } catch (e) {
+    error.value = e.response?.data?.message || e.message || 'No se pudo eliminar'
   }
 }
 
-onMounted(() => {
-  loadUsers()
-})
+onMounted(() => load())
 </script>
+
+<style scoped>
+.label { display:block; font-size:12px; color: rgba(148,163,184,1); margin-bottom:6px; }
+.input {
+  width: 100%;
+  border-radius: 12px;
+  background: rgba(2,6,23,0.5);
+  color: white;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,0.12);
+  outline: none;
+}
+.input:focus { box-shadow: 0 0 0 2px rgba(99,102,241,0.6); }
+.btn {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255,255,255,0.10);
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.btn:hover { background: rgba(255,255,255,0.14); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-primary {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(99,102,241,0.9), rgba(16,185,129,0.75));
+  color: #0b1220;
+  font-weight: 800;
+}
+.btn-mini {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255,255,255,0.10);
+  border: 1px solid rgba(255,255,255,0.12);
+  font-size: 12px;
+}
+.btn-mini:hover { background: rgba(255,255,255,0.14); }
+.btn-danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.25); }
+.pill { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; display:inline-block; }
+.pill-green { background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.25); color: rgba(167,243,208,1); }
+.pill-red { background: rgba(239,68,68,0.16); border: 1px solid rgba(239,68,68,0.25); color: rgba(254,202,202,1); }
+</style>
